@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Last Call — 2–4 Player Party Game</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
+<style>
+:root{--bg:#0d0b10;--card:#1b1622;--card2:#241c30;--ink:#f5efe6;--mut:#b8aeca;--gold:#e8b34b;--red:#c8433c;--wine:#7a1f2b;--line:#3a3049;--ok:#7fc97f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#2a1a2e 0%,var(--bg) 60%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100dvh;padding:env(safe-area-inset-top) 16px calc(20px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:44px;margin:26px 0 2px;text-align:center}h1 .amp{color:var(--gold)}
+.sub{text-align:center;color:var(--mut);margin:0 0 22px;font-size:15px;line-height:1.5}
+.panel{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+label{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px}
+input,select,textarea{width:100%;font-size:18px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#120e18;color:var(--ink);font-family:inherit}
+input.code{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-weight:700}
+button{display:block;width:100%;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:14px;margin:12px 0;cursor:pointer;background:var(--gold);color:#241a05}
+button:active{transform:scale(.985)}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.wine{background:var(--wine);color:#ffe9e4}button:disabled{opacity:.38}
+.err{background:#3a1414;border:1px solid #7a2b2b;color:#ffd9d4;border-radius:12px;padding:12px 14px;margin:12px 0;display:none;font-size:16px}
+.okmsg{background:#17301a;border:1px solid #2f6b35;color:#d6f2d6;border-radius:12px;padding:12px 14px;margin:12px 0;display:none;font-size:16px}
+.note{color:var(--mut);font-size:14px;line-height:1.5}
+.codebig{font-size:46px;letter-spacing:.3em;text-align:center;font-weight:800;color:var(--gold);margin:6px 0 2px}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.player{background:#120e18;border:1px solid var(--line);border-radius:14px;padding:12px}
+.player.turn{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.player .nm{font-weight:800;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player .sips{color:var(--gold);font-size:15px;margin-top:2px}
+.player .st{color:var(--mut);font-size:13px;margin-top:2px}.player .st.voted{color:var(--ok)}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:4px 2px}
+.kind{text-align:center;font-size:14px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold);margin:8px 0 4px}
+.kind.erotic{color:#ff8fa3}
+.prompt{font-family:Georgia,serif;font-size:29px;line-height:1.3;text-align:center;margin:14px 4px 18px}
+.cardimg{width:100%;max-height:52dvh;object-fit:contain;border-radius:16px;border:1px solid var(--line);background:#000;display:block;margin:10px 0}
+.rule{text-align:center;color:var(--mut);font-size:15px;margin:0 0 8px;line-height:1.45}
+.reveal{text-align:center;font-size:19px;line-height:1.55;margin:14px 0}.reveal b{color:var(--gold)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#120e18;border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0}
+.toggle .t{font-weight:800;font-size:17px}.toggle .d{color:var(--mut);font-size:13px;margin-top:2px;line-height:1.4}
+.switch{flex:0 0 auto;width:62px;height:36px;border-radius:99px;background:#3a3049;position:relative;border:0;margin:0;padding:0}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#cfc4dd;transition:.2s}
+.switch.on{background:var(--red)}.switch.on::after{left:30px;background:#fff}
+.switch.goldsw.on{background:var(--gold)}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800;letter-spacing:.08em}
+.badge.on{background:var(--red);color:#fff}.badge.off{background:#3a3049;color:var(--mut)}
+.badge.goldb.on{background:var(--gold);color:#241a05}
+.hidden{display:none!important}
+.small{font-size:13px;color:var(--mut);text-align:center;margin-top:18px;line-height:1.5}
+.customgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.ccard{background:#120e18;border:1px solid var(--line);border-radius:14px;padding:10px}
+.ccard img{width:100%;height:130px;object-fit:cover;border-radius:10px;display:block}
+.ccard .cap{font-size:14px;margin:8px 0 2px;word-break:break-word}
+.ccard .typ{font-size:12px;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
+.ccard button{font-size:15px;padding:10px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Last <span class="amp">Call</span></h1>
+<p class="sub">A 2–4 player drinking game for grown-ups.<br>One host, one room code, no signup.</p>
+<div id="err" class="err"></div><div id="okmsg" class="okmsg"></div>
+<div id="updateBar" class="okmsg" style="text-align:center"></div>
+
+<section id="home">
+  <div class="panel">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="18" placeholder="e.g. Stephen" autocomplete="off">
+    <button id="btnHost">🍸 Host a game</button>
+    <p class="note">You’ll get a room code to share. Keep this tab open — you’re the host.</p>
+  </div>
+  <div class="panel">
+    <label for="joincode">Room code</label>
+    <input id="joincode" class="code" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters">
+    <button id="btnJoin" class="wine">Join game</button>
+  </div>
+  <div class="panel">
+    <button id="btnCustomizeHome" class="ghost" style="margin:0">🖼️ Customize cards with my images (<span id="customCountHome">0</span>)</button>
+    <p class="note">Your images stay on this phone — nothing is uploaded anywhere. When you host (or join), your custom cards can be shuffled into the deck.</p>
+  </div>
+  <p class="small">Drink responsibly. Passing always costs a sip instead of answering —<br>that’s the whole point of the sip.</p>
+</section>
+
+<section id="customize" class="hidden">
+  <div class="panel">
+    <div class="kind">Customize cards</div>
+    <p class="note">Pick a card type and an optional caption, then choose one or more images from your phone. Each image becomes a card. Leave the caption blank for an image-only card. Images are shrunk (max ~800px) and saved only in this browser on this phone.</p>
+    <label for="ccType">Card type</label>
+    <select id="ccType">
+      <option value="truth">Truth or Drink</option>
+      <option value="never">Never Have I Ever</option>
+      <option value="likely">Most Likely To</option>
+      <option value="rather">Would You Rather</option>
+      <option value="adults">🔞 Adults Only / Erotic (Truth or Drink)</option>
+    </select>
+    <label for="ccCaption">Caption / prompt (optional)</label>
+    <textarea id="ccCaption" rows="2" maxlength="220" placeholder="e.g. Never have I ever… / Tell the story behind this photo, or drink"></textarea>
+    <div id="ccRatherOpts" class="hidden">
+      <label for="ccA">Option A</label><input id="ccA" maxlength="80" placeholder="Option A">
+      <label for="ccB">Option B</label><input id="ccB" maxlength="80" placeholder="Option B">
+    </div>
+    <label for="ccFile">Images from this phone</label>
+    <input id="ccFile" type="file" accept="image/*" multiple>
+    <p class="note" id="ccStatus"></p>
+    <div id="customList" class="customgrid"></div>
+    <button id="btnClearCustom" class="wine">Delete all my custom cards</button>
+    <button id="btnBackCustomize" class="ghost">← Back</button>
+  </div>
+</section>
+
+<section id="lobby" class="hidden">
+  <div class="panel">
+    <div class="note" style="text-align:center">ROOM CODE</div>
+    <div class="codebig" id="roomCode">—</div>
+    <button id="btnShare" class="ghost">Share join link</button>
+    <div id="lobbyPlayers" class="players"></div>
+    <div class="toggle">
+      <div><div class="t">🔞 Adults Only / Erotic deck <span id="eroticBadge" class="badge off">OFF</span></div>
+      <div class="d">18+ only. Frank erotic prompts mixed into the deck. Everyone here should be a consenting adult. Passing still just costs a sip.</div></div>
+      <button id="eroticSwitch" class="switch" aria-label="Toggle Adults Only erotic deck"></button>
+    </div>
+    <div class="toggle">
+      <div><div class="t">🖼️ Custom image cards <span id="customBadge" class="badge goldb off">OFF</span></div>
+      <div class="d" id="customToggleNote">Shuffle everyone’s custom image cards into the deck.</div></div>
+      <button id="customSwitch" class="switch goldsw" aria-label="Toggle custom image cards"></button>
+    </div>
+    <button id="btnCustomizeLobby" class="ghost">🖼️ My custom cards (<span id="customCountLobby">0</span>)</button>
+    <p class="note" id="lobbyHint"></p>
+    <button id="btnStart">Start game</button>
+    <button id="btnLeaveLobby" class="ghost">Leave</button>
+  </div>
+</section>
+
+<section id="game" class="hidden">
+  <div class="meta"><span id="roundLbl">Round 1</span><span id="deckLbl"></span><span id="turnLbl"></span></div>
+  <div id="gamePlayers" class="players"></div>
+  <div class="panel">
+    <div class="kind" id="kindLbl"></div>
+    <img id="cardImg" class="cardimg hidden" alt="Custom card image">
+    <div class="prompt" id="promptLbl"></div>
+    <p class="rule" id="ruleLbl"></p>
+    <div id="actions"></div>
+    <div id="revealBox" class="reveal hidden"></div>
+    <button id="btnNext" class="hidden">Next card →</button>
+  </div>
+  <button id="btnEnd" class="ghost hidden">End game (back to lobby)</button>
+  <button id="btnLeaveGame" class="ghost">Leave game</button>
+</section>
+<p class="small">Peer-to-peer via PeerJS — the free broker only introduces your phones;<br>the game itself runs directly between them.<br><span id="versionLbl"></span></p>
+</div>
+
+<script>
+"use strict";
+var VERSION="1.1.0";
+var BASE=[
+{t:"truth",x:"What’s the most expensive bad decision you’ve ever made — and would you make it again?"},
+{t:"truth",x:"Who in your past would you still answer a 2 a.m. text from? Name them or drink twice."},
+{t:"truth",x:"What’s a lie you told that worked so well you almost believed it yourself?"},
+{t:"truth",x:"What do you pretend to understand at work that you absolutely do not?"},
+{t:"truth",x:"What’s the pettiest reason you’ve ever ended a friendship or a relationship?"},
+{t:"truth",x:"How much money would it take for you to move to a city you hate for a year? Give a real number."},
+{t:"truth",x:"What’s the worst thing you’ve done for a promotion, a grade, or a good review?"},
+{t:"truth",x:"Which ex taught you the most — and what was the lesson you didn’t want?"},
+{t:"truth",x:"What’s sitting in your search history that would need explaining at dinner?"},
+{t:"truth",x:"When did you last cry, and what actually set it off?"},
+{t:"truth",x:"What compliment do you fish for, and who do you fish for it from?"},
+{t:"truth",x:"What’s your most irrational fear that you know is irrational and keep anyway?"},
+{t:"truth",x:"Who here would you call to help you hide a body — metaphorically. Mostly."},
+{t:"truth",x:"What’s the longest you’ve gone pretending to like someone you couldn’t stand?"},
+{t:"truth",x:"What did you buy to impress someone that you never even liked?"},
+{t:"truth",x:"What’s a secret you’ve kept from everyone in this game until right now?"},
+{t:"truth",x:"What’s your worst travel story — the one that still makes you angry?"},
+{t:"truth",x:"If your group chat leaked tomorrow, what’s the screenshot that ends you?"},
+{t:"truth",x:"What’s the most money you’ve lost in a single night, and how?"},
+{t:"truth",x:"What do you judge other people for that you secretly do yourself?"},
+{t:"truth",x:"Which of your opinions would get you cancelled at your own family dinner?"},
+{t:"truth",x:"What’s the kindest thing an ex ever did for you after it ended?"},
+{t:"never",x:"Never have I ever stalked an ex’s new partner online for more than ten minutes."},
+{t:"never",x:"Never have I ever lied about my age, my job, or my income to impress someone."},
+{t:"never",x:"Never have I ever woken up in a city I didn’t plan to sleep in."},
+{t:"never",x:"Never have I ever sent a text to the wrong person and had to do damage control."},
+{t:"never",x:"Never have I ever pretended to be on the phone to escape a conversation."},
+{t:"never",x:"Never have I ever eaten a full meal standing over the sink at 1 a.m."},
+{t:"never",x:"Never have I ever kept a gift from an ex that I should definitely have thrown away."},
+{t:"never",x:"Never have I ever been kicked out of a bar, club, or party."},
+{t:"never",x:"Never have I ever Googled myself and not liked what I found."},
+{t:"never",x:"Never have I ever fallen asleep during a date, a film someone chose, or a conversation."},
+{t:"never",x:"Never have I ever spent rent-level money on something completely frivolous."},
+{t:"never",x:"Never have I ever rehearsed a phone call out loud before making it."},
+{t:"never",x:"Never have I ever read someone’s messages over their shoulder on purpose."},
+{t:"never",x:"Never have I ever blamed a fart, a smell, or a mess on someone innocent."},
+{t:"never",x:"Never have I ever kept drinking after I’d already decided to stop — twice in one night."},
+{t:"never",x:"Never have I ever ghosted someone I actually liked because it got too real."},
+{t:"never",x:"Never have I ever lied on a résumé, a profile, or a ‘fun fact’ about myself."},
+{t:"never",x:"Never have I ever missed a flight, train, or wedding because of my own nonsense."},
+{t:"never",x:"Never have I ever sung karaoke like my life depended on it."},
+{t:"never",x:"Never have I ever checked an ex’s location, story, or status this month."},
+{t:"never",x:"Never have I ever eaten food that was clearly past saving because I paid for it."},
+{t:"never",x:"Never have I ever pretended to know a wine, a band, or a book to sound interesting."},
+{t:"likely",x:"Most likely to text an ex after two drinks and regret it by morning?"},
+{t:"likely",x:"Most likely to become mysteriously rich and never explain how?"},
+{t:"likely",x:"Most likely to survive longest in a horror film — purely by being suspicious of everyone?"},
+{t:"likely",x:"Most likely to get banned from a group chat for saying the quiet part out loud?"},
+{t:"likely",x:"Most likely to fall in love on a layover?"},
+{t:"likely",x:"Most likely to start a cult, a podcast, or a small empire out of spite?"},
+{t:"likely",x:"Most likely to be the reason the security deposit doesn’t come back?"},
+{t:"likely",x:"Most likely to win an argument they’re completely wrong about?"},
+{t:"likely",x:"Most likely to keep a secret to the grave?"},
+{t:"likely",x:"Most likely to spend a fortune on a hobby for exactly three weeks?"},
+{t:"likely",x:"Most likely to be recognized by a bartender in a city they’ve only visited once?"},
+{t:"likely",x:"Most likely to marry someone their friends have to stage an intervention about?"},
+{t:"likely",x:"Most likely to have a nemesis?"},
+{t:"likely",x:"Most likely to talk their way out of a ticket, a fine, or a firing?"},
+{t:"likely",x:"Most likely to still be dancing when everyone else has gone home?"},
+{t:"likely",x:"Most likely to know exactly what everyone here earns, owes, or is hiding?"},
+{t:"likely",x:"Most likely to delete the evidence before anyone asks?"},
+{t:"likely",x:"Most likely to be famous for fifteen minutes for something deeply stupid?"},
+{t:"likely",x:"Most likely to hold a grudge for a decade and bring receipts?"},
+{t:"likely",x:"Most likely to adopt a stray animal, person, or bad idea on sight?"},
+{t:"likely",x:"Most likely to be the last one standing tonight?"},
+{t:"likely",x:"Most likely to have a plan for the apocalypse that’s actually thought through?"},
+{t:"rather",x:"Would you rather…",a:"Know the exact date you’ll die",b:"Know the exact cause, but not when"},
+{t:"rather",x:"Would you rather…",a:"Have every ex read your mind for a day",b:"Read every ex’s mind for a day"},
+{t:"rather",x:"Would you rather…",a:"Be rich and unknown",b:"Be famous and broke"},
+{t:"rather",x:"Would you rather…",a:"Give up your phone for a year",b:"Give up alcohol for a year"},
+{t:"rather",x:"Would you rather…",a:"Always say everything on your mind",b:"Never be able to speak your mind again"},
+{t:"rather",x:"Would you rather…",a:"Relive your worst year with what you know now",b:"Skip ahead five years, no peeking"},
+{t:"rather",x:"Would you rather…",a:"Have your browser history published",b:"Have your group chats published"},
+{t:"rather",x:"Would you rather…",a:"Fight one horse-sized duck",b:"Fight a hundred duck-sized horses"},
+{t:"rather",x:"Would you rather…",a:"Always arrive 10 minutes late",b:"Always arrive 20 minutes early"},
+{t:"rather",x:"Would you rather…",a:"Know everyone’s honest opinion of you",b:"Never know, and stay comfortable"},
+{t:"rather",x:"Would you rather…",a:"Live in a mansion in a town you hate",b:"Live in a shoebox in your favourite city"},
+{t:"rather",x:"Would you rather…",a:"Have unlimited money but no free time",b:"Have unlimited free time but a tight budget"},
+{t:"rather",x:"Would you rather…",a:"Be able to lie perfectly",b:"Always know when someone’s lying to you"},
+{t:"rather",x:"Would you rather…",a:"Give up coffee forever",b:"Give up sleeping in forever"},
+{t:"rather",x:"Would you rather…",a:"Have your worst enemy succeed wildly",b:"Have your best friend succeed and leave you behind"},
+{t:"rather",x:"Would you rather…",a:"Travel back and warn your younger self once",b:"Get one honest answer about your future"},
+{t:"rather",x:"Would you rather…",a:"Always have to sing instead of speak",b:"Always have to dance everywhere you go"},
+{t:"rather",x:"Would you rather…",a:"Know the truth about one big mystery",b:"Be blissfully wrong about it forever"},
+{t:"rather",x:"Would you rather…",a:"Lose all your photos",b:"Lose all your contacts and messages"},
+{t:"rather",x:"Would you rather…",a:"Be the funniest person in every room",b:"Be the smartest person in every room"},
+{t:"rather",x:"Would you rather…",a:"Never wait in line again",b:"Never hit a red light again"},
+{t:"rather",x:"Would you rather…",a:"Have a rewind button for your life",b:"Have a pause button for your life"}
+];
+var EROTIC=[
+{t:"truth",e:1,x:"What’s a fantasy you’ve never told a partner about — the honest version, not the polite one?"},
+{t:"truth",e:1,x:"Which ex was the best in bed, and what exactly made them unforgettable?"},
+{t:"truth",e:1,x:"What’s the kinkiest thing you’ve actually done, and would you do it again tonight?"},
+{t:"truth",e:1,x:"Where’s the riskiest place you’ve ever had sex, and how close did you come to getting caught?"},
+{t:"truth",e:1,x:"What do you wish partners did more of without being asked?"},
+{t:"truth",e:1,x:"Have you ever faked it? With whom, and why didn’t you just say something?"},
+{t:"truth",e:1,x:"What’s your biggest turn-on that you’re slightly embarrassed to admit out loud?"},
+{t:"truth",e:1,x:"Who in this game would you be most curious about, if everyone here were single and willing?"},
+{t:"truth",e:1,x:"What’s the longest dry spell you’ve endured, and how did you finally break it?"},
+{t:"truth",e:1,x:"Describe your ideal night that ends in bed — start from dinner."},
+{t:"never",e:1,x:"Never have I ever had a one-night stand I still think about."},
+{t:"never",e:1,x:"Never have I ever sent or received a nude I later regretted."},
+{t:"never",e:1,x:"Never have I ever been tied up, blindfolded, or restrained — and liked it."},
+{t:"never",e:1,x:"Never have I ever had sex in a car, a shower, or somewhere with no bed involved."},
+{t:"never",e:1,x:"Never have I ever woken someone up in a way that definitely wasn’t with coffee."},
+{t:"never",e:1,x:"Never have I ever had a threesome, or seriously negotiated one."},
+{t:"never",e:1,x:"Never have I ever used a toy with a partner — or wished they’d suggest it."},
+{t:"never",e:1,x:"Never have I ever had phone sex, video sex, or a very long sexting session."},
+{t:"never",e:1,x:"Never have I ever hooked up with someone whose name I never learned."},
+{t:"never",e:1,x:"Never have I ever been caught in the act — or nearly."},
+{t:"likely",e:1,x:"Most likely to have a secret kink nobody here would guess?"},
+{t:"likely",e:1,x:"Most likely to seduce someone purely with eye contact across a bar?"},
+{t:"likely",e:1,x:"Most likely to keep a lover’s shirt, and wear it on purpose?"},
+{t:"likely",e:1,x:"Most likely to be the best kisser here? Defend your vote after."},
+{t:"likely",e:1,x:"Most likely to suggest something adventurous first — and mean it?"},
+{t:"likely",e:1,x:"Most likely to have a drawer they’d rather nobody opened?"},
+{t:"likely",e:1,x:"Most likely to turn a ‘come over for a drink’ into a story by morning?"},
+{t:"likely",e:1,x:"Most likely to talk dirty like they’ve had professional training?"},
+{t:"rather",e:1,x:"Would you rather…",a:"Be teased for an hour before anything happens",b:"Skip straight to it, no warm-up"},
+{t:"rather",e:1,x:"Would you rather…",a:"Lights on, eye contact, no hiding",b:"Lights off, all touch and imagination"},
+{t:"rather",e:1,x:"Would you rather…",a:"Take complete control for the night",b:"Hand over control completely"},
+{t:"rather",e:1,x:"Would you rather…",a:"A slow, romantic weekend away",b:"One wild night nobody hears about"},
+{t:"rather",e:1,x:"Would you rather…",a:"Be kissed like you’re being claimed",b:"Be kissed like you’re being worshipped"},
+{t:"rather",e:1,x:"Would you rather…",a:"Try one new kink with someone you trust",b:"Perfect the thing you already know you love"},
+{t:"rather",e:1,x:"Would you rather…",a:"Morning sex, half-asleep and unhurried",b:"Late-night sex after a long, charged evening"}
+];
+var PREFIX="lastcall-party-";
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function showErr(m){var e=$("err");e.textContent=m||"";e.style.display=m?"block":"none"}
+function showOk(m){var e=$("okmsg");e.textContent=m||"";e.style.display=m?"block":"none";if(m)setTimeout(function(){e.style.display="none"},3500)}
+function makeCode(){var ch="ABCDEFGHJKMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<5;i++)s+=ch[Math.floor(Math.random()*ch.length)];return s}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+var KIND={truth:"Truth or Drink",never:"Never Have I Ever",likely:"Most Likely To",rather:"Would You Rather"};
+var RULE={truth:"Answer honestly — or drink. Passing costs a sip too.",
+never:"Everyone votes. If you HAVE done it, you drink.",
+likely:"Everyone votes for a player. The most-voted drinks. Ties: everyone tied drinks.",
+rather:"Everyone votes. The minority drinks. A perfect tie: everybody drinks."};
+
+/* ---- custom cards (local to this phone) ---- */
+var LS_KEY="lastcall-custom-cards-v1", MAX_CUSTOM=24;
+function loadCustom(){try{var v=JSON.parse(localStorage.getItem(LS_KEY)||"[]");return Array.isArray(v)?v:[]}catch(e){return[]}}
+function saveCustom(list){
+  try{localStorage.setItem(LS_KEY,JSON.stringify(list));return true}
+  catch(e){showErr("This phone’s browser storage is full — delete a few custom cards and try again.");return false}
+}
+function customCounts(){var n=loadCustom().length;$("customCountHome").textContent=n;$("customCountLobby").textContent=n}
+function renderCustomList(){
+  var list=loadCustom(),el=$("customList");customCounts();
+  if(!list.length){el.innerHTML='<p class="note">No custom cards yet. Add your first image above.</p>';return}
+  el.innerHTML="";
+  list.forEach(function(c,i){
+    var d=document.createElement("div");d.className="ccard";
+    var img=document.createElement("img");img.src=c.img;img.alt="Custom card";d.appendChild(img);
+    var ty=document.createElement("div");ty.className="typ";ty.textContent=(c.e?"🔞 Adults Only · ":"")+(KIND[c.t]||c.t);d.appendChild(ty);
+    var cap=document.createElement("div");cap.className="cap";cap.textContent=c.x||"(image only)";d.appendChild(cap);
+    var b=document.createElement("button");b.className="ghost";b.textContent="Delete";
+    b.onclick=function(){var l=loadCustom();l.splice(i,1);saveCustom(l);renderCustomList();pushCustomToHost()};
+    d.appendChild(b);el.appendChild(d);
+  });
+}
+function downscale(file,cb){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){
+    URL.revokeObjectURL(url);
+    var max=800,scale=Math.min(1,max/Math.max(img.width,img.height));
+    var w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale));
+    var cv=document.createElement("canvas");cv.width=w;cv.height=h;
+    cv.getContext("2d").drawImage(img,0,0,w,h);
+    cb(cv.toDataURL("image/jpeg",0.72));
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);cb(null)};
+  img.src=url;
+}
+function addCustomFiles(files){
+  var list=loadCustom(),type=$("ccType").value,cap=$("ccCaption").value.trim();
+  var pending=Array.prototype.slice.call(files);
+  if(!pending.length)return;
+  $("ccStatus").textContent="Adding "+pending.length+" image(s)…";
+  function next(){
+    if(!pending.length){$("ccStatus").textContent="";$("ccFile").value="";renderCustomList();pushCustomToHost();showOk("Custom card(s) saved on this phone.");return}
+    if(list.length>=MAX_CUSTOM){$("ccStatus").textContent="";showErr("Custom card limit reached ("+MAX_CUSTOM+"). Delete some first — it keeps storage and game sync fast.");renderCustomList();return}
+    var f=pending.shift();
+    downscale(f,function(data){
+      if(data){
+        var card={t:type==="adults"?"truth":type,e:type==="adults"?1:0,x:cap,img:data,custom:1};
+        if(card.t==="rather"){card.a=$("ccA").value.trim()||"Option A";card.b=$("ccB").value.trim()||"Option B";if(!card.x)card.x="Would you rather…"}
+        list.push(card);
+        if(!saveCustom(list)){list.pop()}
+      }
+      next();
+    });
+  }
+  next();
+}
+function pushCustomToHost(){
+  /* guests contribute their cards to the host; host uses its own directly */
+  if(!isHost&&hostConn&&hostConn.open){try{hostConn.send({type:"custom",cards:loadCustom().slice(0,12)})}catch(e){}}
+  if(isHost&&S){updateCustomCount();broadcast()}
+}
+
+/* ---- state ---- */
+var peer=null,isHost=false,myId=null,roomCode="",conns={},hostConn=null,S=null,deck=[],contributed={};
+function freshState(){return{version:VERSION,phase:"lobby",erotic:false,includeCustom:true,customCount:0,players:[],current:0,round:1,card:null,votes:{},reveal:"",deckLeft:0}}
+var wakeLock=null;
+function keepAwake(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(w){wakeLock=w}).catch(function(){})}catch(e){}}
+document.addEventListener("visibilitychange",function(){if(isHost&&document.visibilityState==="visible")keepAwake()});
+function peerReady(){
+  if(typeof Peer!=="undefined")return true;
+  showErr("The connection library didn’t load — check your internet, wait a few seconds, and tap again. If it keeps failing, reload the page.");
+  return false;
+}
+function allCustomCards(){
+  var cards=loadCustom().slice();
+  Object.keys(contributed).forEach(function(pid){cards=cards.concat(contributed[pid]||[])});
+  return cards.filter(function(c){return c&&c.img&&typeof c.img==="string"&&c.img.length<450000&&KIND[c.t]});
+}
+function updateCustomCount(){if(S)S.customCount=allCustomCards().length}
+function buildDeck(){
+  var cards=BASE.slice();
+  if(S.erotic)cards=cards.concat(EROTIC);
+  if(S.includeCustom)cards=cards.concat(allCustomCards().filter(function(c){return S.erotic||!c.e}));
+  deck=shuffle(cards.slice());S.deckLeft=deck.length;
+}
+function draw(){if(!deck.length)buildDeck();S.card=deck.pop();S.deckLeft=deck.length;S.votes={};S.reveal="";S.phase="card"}
+function activePlayers(){return S.players.filter(function(p){return p.connected})}
+function broadcast(){if(!isHost)return;render();Object.keys(conns).forEach(function(id){try{conns[id].send({type:"state",state:S})}catch(e){}})}
+function sendAction(a){if(isHost)handleAction(myId,a);else if(hostConn&&hostConn.open)hostConn.send({type:"action",action:a})}
+
+function handleAction(pid,a){
+  if(!isHost||!S)return;
+  var p=S.players.filter(function(x){return x.id===pid})[0];
+  if(pid===myId&&S.phase==="lobby"&&a.kind==="toggleErotic"){S.erotic=!!a.value;broadcast();return}
+  if(pid===myId&&S.phase==="lobby"&&a.kind==="toggleCustom"){S.includeCustom=!!a.value;broadcast();return}
+  if(pid===myId&&a.kind==="start"&&S.phase==="lobby"){
+    if(activePlayers().length<2)return;
+    S.players.forEach(function(x){x.sips=0});S.current=0;S.round=1;buildDeck();draw();broadcast();return}
+  if(pid===myId&&a.kind==="end"){S.phase="lobby";S.card=null;S.votes={};S.reveal="";updateCustomCount();broadcast();return}
+  if(S.phase==="card"&&S.card){
+    if(S.card.t==="truth"){
+      var cur=S.players[S.current];if(!cur||cur.id!==pid)return;
+      if(a.kind==="answered")S.reveal="<b>"+esc(cur.name)+"</b> answered. Respect. No sip.";
+      else if(a.kind==="drink"){cur.sips++;S.reveal="<b>"+esc(cur.name)+"</b> chose the drink. +1 sip 🍸"}
+      else if(a.kind==="pass"){cur.sips++;S.reveal="<b>"+esc(cur.name)+"</b> passed. The sip is the confession. +1 sip 🍸"}
+      else return;
+      S.phase="reveal";broadcast();return;
+    }
+    if(a.kind==="vote"&&p&&p.connected){
+      if(S.card.t==="likely"&&!S.players.some(function(x){return x.id===a.value}))return;
+      if(S.card.t==="never"&&a.value!=="have"&&a.value!=="never")return;
+      if(S.card.t==="rather"&&a.value!=="a"&&a.value!=="b")return;
+      S.votes[pid]=a.value;checkVotes();broadcast();return;
+    }
+  }
+  if(pid===myId&&a.kind==="next"&&S.phase==="reveal"){
+    var n=S.players.length,idx=S.current,wrapped=false;
+    for(var i=0;i<n;i++){idx=(idx+1)%n;if(idx<=S.current)wrapped=true;if(S.players[idx].connected)break}
+    if(wrapped)S.round++;
+    S.current=idx;draw();broadcast();return;
+  }
+}
+function checkVotes(){
+  var act=activePlayers();
+  if(!act.length||!act.every(function(p){return S.votes[p.id]!==undefined}))return;
+  var t=S.card.t,lines=[];
+  if(t==="never"){
+    var have=act.filter(function(p){return S.votes[p.id]==="have"});
+    have.forEach(function(p){p.sips++});
+    lines.push(have.length?("Drink up: <b>"+have.map(function(p){return esc(p.name)}).join(", ")+"</b> (+1 sip each) 🍸"):"Nobody has. Either saints or liars — no sips.");
+  }else if(t==="likely"){
+    var counts={};act.forEach(function(p){counts[S.votes[p.id]]=(counts[S.votes[p.id]]||0)+1});
+    var max=Math.max.apply(null,Object.keys(counts).map(function(k){return counts[k]}));
+    var winners=S.players.filter(function(p){return counts[p.id]===max});
+    winners.forEach(function(p){p.sips++});
+    lines.push("The room has spoken: <b>"+winners.map(function(p){return esc(p.name)}).join(", ")+"</b> ("+max+" vote"+(max>1?"s":"")+") +1 sip 🍸");
+    lines.push(act.map(function(p){var v=S.players.filter(function(x){return x.id===S.votes[p.id]})[0];return esc(p.name)+" → "+esc(v?v.name:"?")}).join(" · "));
+  }else if(t==="rather"){
+    var ca=act.filter(function(p){return S.votes[p.id]==="a"}).length,cb=act.length-ca;
+    lines.push("<b>"+esc(S.card.a)+"</b>: "+ca+" &nbsp;·&nbsp; <b>"+esc(S.card.b)+"</b>: "+cb);
+    if(ca===cb){act.forEach(function(p){p.sips++});lines.push("Perfect tie — <b>everybody drinks</b> 🍸")}
+    else if(ca===0||cb===0){lines.push("Unanimous — no minority, <b>nobody drinks</b>. Suspiciously harmonious.")}
+    else{var min=ca<cb?"a":"b",losers=act.filter(function(p){return S.votes[p.id]===min});
+      losers.forEach(function(p){p.sips++});
+      lines.push("Minority drinks: <b>"+losers.map(function(p){return esc(p.name)}).join(", ")+"</b> +1 sip 🍸")}
+  }
+  S.reveal=lines.join("<br>");S.phase="reveal";
+}
+
+function myName(){return $("name").value.trim()||"Player"}
+function hostGame(){
+  if(peer)return;
+  if(!peerReady())return;
+  showErr("");isHost=true;myId="host";roomCode=makeCode();contributed={};
+  $("btnHost").disabled=true;$("btnJoin").disabled=true;keepAwake();
+  peer=new Peer(PREFIX+roomCode.toLowerCase());
+  peer.on("open",function(){
+    S=freshState();S.players=[{id:"host",name:myName(),sips:0,host:true,connected:true}];
+    updateCustomCount();broadcast();
+  });
+  peer.on("connection",function(conn){
+    conn.on("data",function(msg){
+      if(msg.type==="join"){
+        var existing=S.players.filter(function(p){return p.id===conn.peer})[0];
+        if(!existing&&activePlayers().length>=4){try{conn.send({type:"error",message:"That room is full (4 players max)."})}catch(e){}setTimeout(function(){conn.close()},400);return}
+        conns[conn.peer]=conn;
+        if(existing){existing.connected=true;existing.name=String(msg.name||existing.name).slice(0,18)}
+        else S.players.push({id:conn.peer,name:String(msg.name||"Player").slice(0,18),sips:0,host:false,connected:true});
+        broadcast();
+      }else if(msg.type==="custom"){
+        contributed[conn.peer]=(Array.isArray(msg.cards)?msg.cards:[]).slice(0,12)
+          .filter(function(c){return c&&typeof c.img==="string"&&c.img.indexOf("data:image/")===0&&c.img.length<450000&&KIND[c.t]})
+          .map(function(c){return{t:c.t,e:c.e?1:0,x:String(c.x||"").slice(0,220),a:String(c.a||"Option A").slice(0,80),b:String(c.b||"Option B").slice(0,80),img:c.img,custom:1}});
+        updateCustomCount();broadcast();
+      }else if(msg.type==="action"){handleAction(conn.peer,msg.action)}
+    });
+    conn.on("close",function(){
+      delete conns[conn.peer];
+      var p=S.players.filter(function(x){return x.id===conn.peer})[0];
+      if(p){p.connected=false;
+        if(S.phase==="card"&&S.card&&S.card.t!=="truth")checkVotes();
+        if(S.phase==="card"&&S.card&&S.card.t==="truth"&&S.players[S.current]&&S.players[S.current].id===conn.peer){
+          S.reveal="<b>"+esc(p.name)+"</b> disconnected mid-question. The card dies with them.";S.phase="reveal"}
+        broadcast()}
+    });
+    conn.on("error",function(){});
+  });
+  peer.on("error",function(e){
+    if(!S){try{peer.destroy()}catch(x){}peer=null;$("btnHost").disabled=false;$("btnJoin").disabled=false}
+    if(e.type==="unavailable-id")showErr("That room code was just taken — tap Host again for a fresh one.");
+    else showErr("Connection problem ("+e.type+"). Check your internet and try again.");
+  });
+}
+function joinGame(){
+  if(peer)return;
+  if(!peerReady())return;
+  showErr("");isHost=false;roomCode=$("joincode").value.trim().toUpperCase();
+  if(roomCode.length!==5){showErr("Enter the 5-letter room code your host gave you.");return}
+  $("btnHost").disabled=true;$("btnJoin").disabled=true;
+  peer=new Peer();var joined=false;
+  peer.on("open",function(id){
+    myId=id;hostConn=peer.connect(PREFIX+roomCode.toLowerCase(),{reliable:true});
+    var timer=setTimeout(function(){if(!joined)showErr("Couldn’t find room "+roomCode+". Check the code, and make sure the host still has the game open.")},12000);
+    hostConn.on("open",function(){hostConn.send({type:"join",name:myName(),version:VERSION});pushCustomToHost()});
+    hostConn.on("data",function(msg){
+      if(msg.type==="state"){joined=true;clearTimeout(timer);S=msg.state;showErr("");
+        if(S.version&&S.version!==VERSION)showOk("Heads up: the host is on game v"+S.version+" and you’re on v"+VERSION+". It should still play — reload the page later to update.");
+        render()}
+      else if(msg.type==="error")showErr(msg.message);
+    });
+    hostConn.on("close",function(){if(joined)showErr("Disconnected from the host. If they’re still hosting, rejoin with the same code.")});
+    hostConn.on("error",function(){showErr("Couldn’t reach that room. Check the code and try again.")});
+  });
+  peer.on("error",function(e){
+    if(!joined){try{peer.destroy()}catch(x){}peer=null;$("btnHost").disabled=false;$("btnJoin").disabled=false}
+    if(e.type==="peer-unavailable")showErr("Room "+roomCode+" not found. Check the code — and the host must keep their tab open.");
+    else showErr("Connection problem ("+e.type+"). Check your internet and try again.");
+  });
+}
+function leave(){try{if(peer)peer.destroy()}catch(e){}location.href=location.pathname}
+
+function playerCards(el,showVote){
+  el.innerHTML=S.players.map(function(p,i){
+    var st=!p.connected?"disconnected":(p.host?"host":"in the room"),voted=false;
+    if(showVote&&S.phase==="card"&&S.card&&S.card.t!=="truth"&&p.connected){voted=S.votes[p.id]!==undefined;st=voted?"✓ voted":"thinking…"}
+    return '<div class="player'+(S.phase!=="lobby"&&i===S.current?" turn":"")+'"><div class="nm">'+esc(p.name)+(p.id===myId?" (you)":"")+
+      '</div><div class="sips">🍸 '+p.sips+" sip"+(p.sips===1?"":"s")+'</div><div class="st'+(voted?" voted":"")+'">'+st+"</div></div>";
+  }).join("");
+}
+var customizeOpen=false;
+function render(){
+  if(!S)return;
+  if(customizeOpen){customCounts();return}
+  $("home").classList.add("hidden");$("customize").classList.add("hidden");
+  var inLobby=S.phase==="lobby";
+  $("lobby").classList.toggle("hidden",!inLobby);
+  $("game").classList.toggle("hidden",inLobby);
+  customCounts();
+  if(inLobby){
+    $("roomCode").textContent=roomCode;
+    playerCards($("lobbyPlayers"),false);
+    $("eroticBadge").textContent=S.erotic?"ON 🔞":"OFF";$("eroticBadge").className="badge "+(S.erotic?"on":"off");
+    var sw=$("eroticSwitch");sw.className="switch"+(S.erotic?" on":"");sw.disabled=!isHost;
+    $("customBadge").textContent=S.includeCustom?"ON":"OFF";$("customBadge").className="badge goldb "+(S.includeCustom?"on":"off");
+    var cw=$("customSwitch");cw.className="switch goldsw"+(S.includeCustom?" on":"");cw.disabled=!isHost;
+    $("customToggleNote").textContent="Shuffle everyone’s custom image cards into the deck. "+(S.customCount||0)+" custom card(s) in the room right now."+(S.erotic?"":" Adults Only custom cards need the 🔞 deck on too.");
+    var n=activePlayers().length;
+    $("lobbyHint").textContent=isHost?(n<2?"Waiting for at least one more player… share the code above.":n+" players in. Adults Only deck is "+(S.erotic?"ON 🔞":"off")+", custom cards "+(S.includeCustom?"on":"off")+". Start when ready.")
+      :"Waiting for the host to start… Adults Only deck is "+(S.erotic?"ON 🔞":"off")+", custom cards "+(S.includeCustom?"on":"off")+".";
+    $("btnStart").classList.toggle("hidden",!isHost);$("btnStart").disabled=n<2;
+    return;
+  }
+  $("roundLbl").textContent="Round "+S.round;
+  $("deckLbl").textContent=S.deckLeft+" cards left";
+  var cur=S.players[S.current];
+  $("turnLbl").textContent=cur?cur.name+"’s turn":"";
+  playerCards($("gamePlayers"),true);
+  var c=S.card;if(!c)return;
+  $("kindLbl").textContent=KIND[c.t]+(c.e?" · 🔞 Adults Only":"")+(c.custom?" · 🖼️ Custom":"");
+  $("kindLbl").className="kind"+(c.e?" erotic":"");
+  var img=$("cardImg");
+  if(c.img){img.src=c.img;img.classList.remove("hidden")}else{img.removeAttribute("src");img.classList.add("hidden")}
+  $("promptLbl").textContent=c.x||"";
+  $("promptLbl").style.display=c.x?"block":"none";
+  $("ruleLbl").textContent=RULE[c.t];
+  var act=$("actions");act.innerHTML="";
+  $("revealBox").classList.toggle("hidden",S.phase!=="reveal");
+  if(S.phase==="reveal")$("revealBox").innerHTML=S.reveal;
+  $("btnNext").classList.toggle("hidden",!(S.phase==="reveal"&&isHost));
+  if(S.phase==="reveal"&&!isHost)act.innerHTML='<p class="rule">Waiting for the host to deal the next card…</p>';
+  $("btnEnd").classList.toggle("hidden",!isHost);
+  if(S.phase!=="card")return;
+  function btn(label,cls,fn){var b=document.createElement("button");b.textContent=label;if(cls)b.className=cls;b.onclick=fn;act.appendChild(b)}
+  if(c.t==="truth"){
+    if(cur&&cur.id===myId){
+      btn("✓ I answered",null,function(){sendAction({kind:"answered"})});
+      btn("🍸 Drink instead (+1 sip)","wine",function(){sendAction({kind:"drink"})});
+      btn("Pass (+1 sip)","ghost",function(){sendAction({kind:"pass"})});
+    }else act.innerHTML='<p class="rule">Waiting on <b>'+esc(cur?cur.name:"")+"</b> — answer, drink, or pass…</p>";
+  }else{
+    if(S.votes[myId]!==undefined){act.innerHTML='<p class="rule">Vote locked in ✓ — waiting for the rest of the room…</p>';return}
+    if(c.t==="never"){
+      btn("🙋 I have (+1 sip)",null,function(){sendAction({kind:"vote",value:"have"})});
+      btn("😇 Never","ghost",function(){sendAction({kind:"vote",value:"never"})});
+    }else if(c.t==="likely"){
+      S.players.filter(function(p){return p.connected}).forEach(function(p){
+        btn(p.name+(p.id===myId?" (me, obviously)":""),"ghost",function(){sendAction({kind:"vote",value:p.id})});
+      });
+    }else if(c.t==="rather"){
+      btn("A · "+c.a,null,function(){sendAction({kind:"vote",value:"a"})});
+      btn("B · "+c.b,"wine",function(){sendAction({kind:"vote",value:"b"})});
+    }
+  }
+}
+
+var customizeReturn="home";
+function openCustomize(from){
+  customizeReturn=from;customizeOpen=true;
+  $("home").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
+  $("customize").classList.remove("hidden");renderCustomList();
+}
+$("btnCustomizeHome").onclick=function(){openCustomize("home")};
+$("btnCustomizeLobby").onclick=function(){openCustomize("lobby")};
+$("btnBackCustomize").onclick=function(){
+  customizeOpen=false;
+  $("customize").classList.add("hidden");
+  pushCustomToHost();
+  if(S)render();else $("home").classList.remove("hidden");
+  customCounts();
+};
+$("ccType").onchange=function(){$("ccRatherOpts").classList.toggle("hidden",$("ccType").value!=="rather")};
+$("ccFile").onchange=function(){addCustomFiles(this.files)};
+$("btnClearCustom").onclick=function(){
+  if(confirm("Delete all your custom cards from this phone?")){saveCustom([]);renderCustomList();pushCustomToHost()}
+};
+$("btnHost").onclick=hostGame;
+$("btnJoin").onclick=joinGame;
+$("btnLeaveLobby").onclick=leave;
+$("btnLeaveGame").onclick=leave;
+$("btnStart").onclick=function(){sendAction({kind:"start"})};
+$("btnNext").onclick=function(){sendAction({kind:"next"})};
+$("btnEnd").onclick=function(){sendAction({kind:"end"})};
+$("eroticSwitch").onclick=function(){if(isHost&&S)sendAction({kind:"toggleErotic",value:!S.erotic})};
+$("customSwitch").onclick=function(){if(isHost&&S)sendAction({kind:"toggleCustom",value:!S.includeCustom})};
+$("btnShare").onclick=function(){
+  var url=location.origin+location.pathname+"?room="+roomCode;
+  var text="Join my Last Call game — room code "+roomCode+": "+url;
+  if(navigator.share)navigator.share({title:"Last Call",text:text,url:url}).catch(function(){});
+  else if(navigator.clipboard)navigator.clipboard.writeText(text).then(function(){showOk("Join link copied — paste it to your friends.")});
+  else showErr("Share this link: "+url);
+};
+function newerVersion(a,b){ /* is a newer than b? */
+  var pa=String(a).split("."),pb=String(b).split(".");
+  for(var i=0;i<3;i++){var d=(parseInt(pa[i],10)||0)-(parseInt(pb[i],10)||0);if(d)return d>0}
+  return false;
+}
+function checkForUpdate(){
+  if(!/^https?:$/.test(location.protocol)||!window.fetch)return;
+  fetch(location.pathname+"?update-check="+Date.now(),{cache:"no-store"})
+    .then(function(r){return r.ok?r.text():""})
+    .then(function(t){
+      var m=t.match(/var VERSION="([0-9.]+)"/);
+      if(m&&newerVersion(m[1],VERSION)){
+        var bar=$("updateBar");
+        bar.innerHTML="";
+        var b=document.createElement("button");
+        b.textContent="✨ Game v"+m[1]+" is available — tap to update (you’re on v"+VERSION+")";
+        b.style.margin="0";
+        b.onclick=function(){
+          var room=new URLSearchParams(location.search).get("room");
+          location.href=location.pathname+"?v="+m[1]+(room?"&room="+encodeURIComponent(room):"");
+        };
+        bar.appendChild(b);bar.style.display="block";
+      }
+    }).catch(function(){});
+}
+(function(){
+  var q=new URLSearchParams(location.search).get("room");
+  if(q)$("joincode").value=q.toUpperCase().slice(0,5);
+  try{var saved=localStorage.getItem("lastcall-name");if(saved)$("name").value=saved}catch(e){}
+  $("name").addEventListener("input",function(){try{localStorage.setItem("lastcall-name",$("name").value.trim())}catch(e){}});
+  $("versionLbl").textContent="Last Call v"+VERSION+" · updates check themselves on load";
+  customCounts();
+  checkForUpdate();
+})();
+</script>
+</body>
+</html>
